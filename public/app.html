@@ -565,6 +565,15 @@ input::placeholder{color:#A9A59C}
 .penLog li span{flex:1}.penLog li b{font-family:"Gamja Flower",sans-serif;font-weight:400;font-size:16px}
 .penLog small{color:var(--muted);font-size:12px}
 .penUndo{border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 10px;font-family:inherit;font-size:13px;color:var(--muted);cursor:pointer}
+
+.penGrid{gap:12px;margin-top:16px}
+.penCard{padding:12px 6px 14px;min-height:128px}
+.penCard svg{width:70px}
+.penCard b{font-size:20px}
+.penCard .penN{min-width:32px;height:32px;line-height:32px;border-radius:16px;font-size:20px}
+.penCard.hit{animation:penHit .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes penHit{0%{transform:scale(.9)}100%{transform:scale(1)}}
+#penMsg{text-align:center;font-size:16px}
 </style>
 </head>
 <body>
@@ -627,7 +636,7 @@ input::placeholder{color:#A9A59C}
 <div class="bar">
 <button class="btn" type="button" id="keyBtn">내 열쇠 만들기</button>
 <button class="btn red" type="button" id="finaleBtn" hidden>12/3 피날레</button>
-<button class="btn ink" type="button" id="penBtn">벌칙 적립판</button>
+<button class="btn ink" type="button" id="penBtn">반말 벌칙판</button>
 </div>
 <button class="giftbtn door" type="button" id="door" aria-label="마니또 선물 상자 열기">
 <svg viewBox="0 0 120 110" aria-hidden="true"><g fill="none" stroke="#222" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 46 L102 46 L98 104 L22 104 Z" fill="#D9493E"/><path d="M12 32 L108 32 L106 48 L14 48 Z" fill="#E9584C"/><path d="M52 32 L52 104 M68 32 L68 104" stroke="#222"/><path d="M53 33 L67 33 L67 103 L53 103 Z" fill="#5E8A4E" stroke="none"/><path d="M52 32 L52 104 M68 32 L68 104"/><path d="M60 31 C44 8 26 16 38 30 C44 34 54 32 60 31 Z" fill="#5E8A4E"/><path d="M60 31 C76 8 94 16 82 30 C76 34 66 32 60 31 Z" fill="#5E8A4E"/><circle cx="60" cy="30" r="5" fill="#F2C14E"/></g><g fill="#fff"><circle cx="32" cy="64" r="3"/><circle cx="86" cy="80" r="3"/><circle cx="36" cy="90" r="2.5"/><circle cx="84" cy="58" r="2.5"/></g></svg>
@@ -672,12 +681,10 @@ input::placeholder{color:#A9A59C}
 <!-- 열쇠 -->
 <div class="sheet" id="penSheet" hidden>
 <div class="panel" role="dialog" aria-modal="true" aria-labelledby="penTitle">
-<h2 id="penTitle">벌칙 적립판</h2>
-<p class="lead">사람을 누르고 이유를 고르면 벌칙 1회가 쌓여요. 모두에게 똑같이 보여요.</p>
+<h2 id="penTitle">반말 벌칙판</h2>
+<p class="lead">반말한 사람을 한 번 누르면 끝! 모두에게 똑같이 보여요.</p>
 <div class="penGrid" id="penGrid"></div>
-<span class="lab">이유</span>
-<div class="chips" id="penWhy"></div>
-<input type="text" id="penEtc" maxlength="20" placeholder="직접 입력 (예: 건배사 거절)" aria-label="벌칙 이유 직접 입력">
+<div id="penWhy" hidden></div><input type="hidden" id="penEtc" value="">
 <p class="msg" id="penMsg" role="status"></p>
 <span class="lab">최근 기록</span>
 <ul class="penLog" id="penLog"></ul>
@@ -1488,24 +1495,24 @@ function drawKey(){idButtons($("#kIds"),keySel,id=>{keySel=id;$("#kHint").value=
  const r=keySel&&P(keySel).ready;$("#kPinWrap").hidden=!!r;$("#kDone").hidden=!r;$("#kSave").disabled=!keySel||!canWrite;}
 
 /* ---------- penalty board (v52) ---------- */
-const PEN_WHY=["지각","폰 보기","건배 안 함","술 남김","마니또 들킴","딴짓"];
+const PEN_WHY=["반말"];
 let penWhy=PEN_WHY[0];
 function penTotals(){const t={};IDS.forEach(id=>t[id]=0);(window.__pen||[]).forEach(p=>{if(t[p.to]!==undefined)t[p.to]+=p.n;});IDS.forEach(id=>{if(t[id]<0)t[id]=0;});return t;}
 window.__penRender=function(){if($("#penSheet").hidden)return;
  const t=penTotals(),max=Math.max(1,...IDS.map(i=>t[i])),g=$("#penGrid");g.innerHTML="";
  IDS.forEach(id=>{const b=document.createElement("button");b.type="button";b.className="penCard"+(t[id]===max&&t[id]>0?" top":"");
   b.innerHTML=fig(id)+'<b>'+id+'</b><span class="penN">'+t[id]+'</span><i class="penBar"><i style="width:'+Math.round(t[id]/max*100)+'%"></i></i>';
-  b.onclick=()=>penAdd(id,1);b.setAttribute("aria-label",id+" 벌칙 "+t[id]+"회, 누르면 1회 추가");g.appendChild(b);});
+  b.onclick=()=>{b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');penAdd(id,1);};b.setAttribute("aria-label",id+" 벌칙 "+t[id]+"회, 누르면 1회 추가");g.appendChild(b);});
  const w=$("#penWhy");if(!w.childElementCount){PEN_WHY.forEach(r=>{const c=document.createElement("button");c.type="button";c.className="chip";c.textContent=r;c.onclick=()=>{penWhy=r;$("#penEtc").value="";[...w.children].forEach(x=>x.setAttribute("aria-pressed",String(x===c)));};c.setAttribute("aria-pressed",String(r===penWhy));w.appendChild(c);});}
  const L=$("#penLog");L.innerHTML="";const list=[...(window.__pen||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,12);
  if(!list.length){L.innerHTML='<li class="hint">아직 벌칙이 없어요.</li>';}
  list.forEach(p=>{const li=document.createElement("li");const tm=new Date(p.at);const hh=isNaN(tm)?"":tm.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
-  li.innerHTML='<span><b>'+p.to+'</b> '+(p.n>0?"+1":"−1")+' · '+(p.reason||"").replace(/[<>&]/g,"")+'</span><small>'+hh+'</small>';
+  li.innerHTML='<span><b>'+p.to+'</b> 반말 +1</span><small>'+hh+'</small>';
   const u=document.createElement("button");u.type="button";u.className="penUndo";u.textContent="취소";u.onclick=()=>penDel(p.id);li.appendChild(u);L.appendChild(li);});
 };
 async function penAdd(id,n){if(!db){setMsg("#penMsg","연결 중이에요.");return;}
  const reason=($("#penEtc").value.trim()||penWhy).slice(0,20);
- try{await db.collection("pen").add({to:id,reason,n,by:meId||""});setMsg("#penMsg",id+" 벌칙 +1 ("+reason+")",true);}catch(e){err(e,"#penMsg");}}
+ try{await db.collection("pen").add({to:id,reason,n,by:meId||""});setMsg("#penMsg",id+" 반말 +1!",true);try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}}catch(e){err(e,"#penMsg");}}
 async function penDel(k){if(!db)return;try{await db.doc("pen/"+k).delete();setMsg("#penMsg","취소했어요.",true);}catch(e){err(e,"#penMsg");}}
 $("#penBtn").onclick=()=>{closeAll();setMsg("#penMsg","");openSheet("#penSheet");window.__penRender();};
 $("#penClose").onclick=closeAll;
