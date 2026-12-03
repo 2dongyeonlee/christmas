@@ -53,12 +53,13 @@ async function api(req, env, u) {
   if (m === "GET" && col === "state") {
     if (!groupOk(req, env) && !admin) return json({ error: "group" }, 401);
     const { results } = await env.DB.prepare("SELECT k, v FROM kv").all();
-    const out = { people: {}, notes: [], draw: null, reveals: {}, admin, group: !!env.GROUP_CODE };
+    const out = { people: {}, notes: [], draw: null, reveals: {}, penalties: [], admin, group: !!env.GROUP_CODE };
     for (const r of results) {
       const v = JSON.parse(r.v);
       const [c, key] = r.k.split("/");
       if (c === "people" && IDS.includes(key)) out.people[key] = v;
       else if (c === "notes") out.notes.push(v);
+      else if (c === "pen") out.penalties.push(Object.assign({ id: key }, v));
       else if (c === "draw" && key === "current") out.draw = v;
       else if (c === "reveals" && IDS.includes(key)) out.reveals[key] = v;
     }
@@ -80,6 +81,23 @@ async function api(req, env, u) {
     if (c && c.n >= MAX_NOTES) return json({ error: "quota" }, 429);
     await insertOnly(env, "notes/" + crypto.randomUUID(), { to, at: now(), ek, iv, ct });
     return json({ ok: true });
+  }
+
+  // penalties: add (+1/-1 with reason), admin/reset-code can clear one entry
+  if (col === "pen") {
+    if (m === "POST" && !id) {
+      const { to, reason = "", by = "", n = 1 } = body;
+      if (!IDS.includes(to) || typeof reason !== "string" || reason.length > 30 || typeof by !== "string" || by.length > 16 || (n !== 1 && n !== -1)) return json({ error: "invalid" }, 400);
+      const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM kv WHERE k LIKE 'pen/%'").first();
+      if (c && c.n >= 800) return json({ error: "quota" }, 429);
+      const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await insertOnly(env, "pen/" + k, { to, reason, by, n, at: now() });
+      return json({ ok: true });
+    }
+    if (m === "DELETE" && id) {
+      await del(env, "pen/" + id.replace(/[^a-z0-9]/g, ""));
+      return json({ ok: true });
+    }
   }
 
   // people/{ID}: create once; afterwards only the hint can change (same public key)
